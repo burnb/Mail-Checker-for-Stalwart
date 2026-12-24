@@ -1,6 +1,6 @@
 # Mail Checker for Stalwart
 
-A Chrome extension that checks your Stalwart inbox over JMAP, displays an unread count and shows desktop notifications for new mail. It connects directly to the server you choose. No backend or build step is required. English is the default language. Open the three-dot menu to switch between English and Russian. Use the sun icon to toggle dark and light themes.
+A Chrome extension that checks your Stalwart inbox over JMAP, displays an unread count and shows desktop notifications for new mail. It connects directly to the server you choose. No backend or build step is required. English is the default language. Open **⋮ → Settings** to switch between English and Russian. Use the sun icon to toggle dark and light themes.
 
 ![Inbox in dark mode](screenshots/inbox.png)
 
@@ -30,6 +30,16 @@ Click your email address or avatar to open webmail in a new tab. If no webmail U
 
 Choose **⋮ → Sign Out** to clear the account and change servers. When upgrading from a version with a fixed server, sign in again. The extension discards credentials that were saved without a server address.
 
+## Settings
+
+Open **⋮ → Settings** inside the extension or choose **Extension options** in Chrome. Select **Back to Mail** to return.
+
+- **Interface** controls the language, dark mode, message previews and automatic loading of external images.
+- **Notifications** controls new mail alerts and the unread badge. Use **Test notification** to check desktop delivery.
+- **Account** displays the connected Stalwart server. Edit the webmail URL and click **Save** to change it without signing out. Other preferences save automatically.
+
+[View the settings page](screenshots/settings.png)
+
 ## Reading mail
 
 Select a message to load its body. Once readable content is displayed, the extension marks the message as read on the server. Click the subject, sender or date to open that specific message in a new Bulwark tab. This shortcut requires a configured webmail URL and uses the Bulwark 1.25 message permalink format. Sign in to the same account in webmail. Use the back arrow to return. Messages marked as read stay dimmed in the current list until you refresh or reopen the popup.
@@ -44,7 +54,7 @@ Select a message to load its body. Once readable content is displayed, the exten
 HTML messages open in a sandboxed frame with the original tables, inline styles, embedded style sheets and images. HTTP and HTTPS links open in a new tab. Scripts, forms, external stylesheets and nested frames are blocked. Plain text messages remain plain text.
 
 - Embedded raster images referenced by Content-ID are fetched directly from your JMAP server (up to 64 images and 20 MiB per message). Inline data images also work.
-- Choose **Load images** to load external HTTPS images for the current message. For automatic loading, enable **⋮ → Always load images**. External requests can reveal that you opened an email. This setting is off by default and resets on sign-out.
+- Choose **Load images** to load external HTTPS images for the current message. For automatic loading, enable **⋮ → Settings → Always load images**. External requests can reveal that you opened an email. This setting is off by default and resets on sign-out.
 - Use **⋮ → Open webmail** for attachments and unsupported content. Full message bodies and images are not saved to extension storage.
 
 ## Inbox and notifications
@@ -57,8 +67,9 @@ While Chrome is running, the extension opens a [JMAP event stream](https://www.r
 - Open the popup to refresh data older than 15 seconds or click the refresh button to check immediately.
 - The badge shows the unread inbox count, capped at 999+. Reading the snippets in the list does not change message flags.
 - The first check after sign-in is silent. Later checks compare the 20 most recent unread messages with previously seen IDs. Large bursts of mail can result in missed alerts.
-- Notifications can expose the sender and subject on your desktop. Toggle **⋮ → Notifications** to disable them.
-- Click a notification to open your configured webmail page, or the extension inbox if no link was supplied. Webmail handles its own sign-in.
+- Desktop notifications are enabled by default. Each newly detected message gets a separate notification with its sender and subject. An open popup also shows a brief banner. Turn off **⋮ → Settings → Notifications** to disable both.
+- Choose **⋮ → Settings → Test notification** to check delivery. If Chrome accepts the test but no banner appears, check your system notification settings for Chrome and Do Not Disturb mode.
+- Click a new mail notification to open that message in Bulwark, or the extension inbox if no webmail URL was supplied. Webmail handles its own sign-in.
 - A **!** badge indicates a failed check. Open the popup to see the error. Hover over the status dot for the last successful check time. **↗** means sign-in is required.
 
 ## Privacy and permissions

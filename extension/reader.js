@@ -52,11 +52,10 @@ function prepareHtml(text,images){
     return '<!doctype html>'+root.outerHTML
   }}
 }
-function emailContent(parts,images,title){
+function emailContent(parts,images,title,autoImages){
   const content=document.createDocumentFragment()
   const reload=[]
   const embedded=new Map(images)
-  const autoImages=document.querySelector('#autoImages').checked
   for(const part of parts){
     if(!part.html){
       const block=document.createElement('div')

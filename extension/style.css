@@ -363,3 +363,7 @@ input::placeholder{color:var(--text-sub);opacity:1}
 #body:has(iframe){display:flex;flex-direction:column;min-height:0;padding:0}
 #body iframe{flex:1;min-height:260px;width:100%;border:0;background:white;color-scheme:light}
 #body:has(iframe) .plain{padding:16px}
+#arrival,#alertError{flex:none;padding:9px 16px;font-size:13px;font-weight:600}
+#arrival{background:var(--accent);color:var(--text-dark);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#alertError{color:var(--red)}
+.no-snippets .snippet{display:none}

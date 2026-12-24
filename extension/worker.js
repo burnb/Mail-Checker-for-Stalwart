@@ -1,4 +1,4 @@
-importScripts('i18n.js','addresses.js','events.js')
+importScripts('i18n.js','addresses.js','events.js','notifications.js')
 const mail = 'urn:ietf:params:jmap:mail'
 const {local, session} = chrome.storage
 const ready = local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
@@ -160,11 +160,12 @@ async function mailAction(msg,state,auth){
     }
     await session.set({box})
     await unreadBadge(box.count)
-    if(!restore) await chrome.notifications.clear('inbox')
+    if(!restore) await clearAlerts(marked)
   }
   return {box,marked,error:marked.length<ids.length?t(restore?'unreadFailed':'markFailed'):null}
 }
-function unreadBadge(count){
+async function unreadBadge(count){
+  if((await local.get('showBadge')).showBadge===false) return badge('',t('inboxTitle')+' '+count)
   return badge(count>999?'999+':String(count||''),t('inboxTitle')+' '+count)
 }
 async function badge(text,title) {
@@ -178,15 +179,36 @@ async function run(msg) {
   language=(await local.get('language')).language || 'en'
   if(msg.type==='logout'){
     stopEvents()
-    await local.clear()
-    await local.set({language})
+    await local.remove(['auth','login','server','webmail','history','autoImages'])
     await session.clear()
     if(saved.server) await chrome.permissions.remove(sitePermission(saved.server))
-    await chrome.notifications.clear('inbox')
+    await clearAlerts()
     await badge('',t('defaultTitle'))
     return {}
   }
-  if(msg.type==='settings') await local.set({notify:saved.notify=msg.notify})
+  if(msg.type==='testAlert'){
+    try {
+      await desktopAlert('test','Stalwart Mail',t('testBody'))
+      await session.set({alertError:false})
+      return {ok:true}
+    } catch {
+      await session.set({alertError:true})
+      return {error:t('alertsBlocked')}
+    }
+  }
+  if(msg.type==='settings'){
+    if(typeof msg.showBadge==='boolean'){
+      await local.set({showBadge:msg.showBadge})
+      const {box,error}=await session.get(['box','error'])
+      if(box && !error) await unreadBadge(box.count)
+    }
+    if(typeof msg.notify==='boolean') await local.set({notify:msg.notify})
+    if(msg.notify===false){
+      await clearAlerts()
+      await session.remove('alertError')
+    }
+    return {ok:true}
+  }
 
   const cache=await session.get(['auth','box','error'])
   const login=msg.type==='login'
@@ -211,7 +233,7 @@ async function run(msg) {
     try { return await mailAction(msg,state,auth) }
     catch(error) { return {error:error.message} }
   }
-  if((msg.type==='settings'||(msg.type==='state'&&stream)) && cache.box?.accountId && (cache.box.items.length || !cache.box.count)) return state
+  if(msg.type==='state' && stream && cache.box?.accountId && (cache.box.items.length || !cache.box.count)) return state
   let box,client
   try {
     client=await connect(server,auth)
@@ -242,11 +264,7 @@ async function run(msg) {
     oldest:box.items.length===20?Date.parse(box.items.at(-1).time):0}})
   await session.set({box,error:null})
   await unreadBadge(box.count)
-  if(state.notify && fresh.length) {
-    await chrome.notifications.create('inbox',{type:'basic',iconUrl:'128.png',
-      title:fresh.length===1?fresh[0].sender:t('newMail')+' '+fresh.length,
-      message:fresh[0].title}).catch(()=>{})
-  }
+  if(state.notify) await notifyMail(fresh)
   return {...state,box,error:null}
 }
 let queue=Promise.resolve()
@@ -255,15 +273,11 @@ function execute(msg) {
   return queue
 }
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
-  if(sender.url!==chrome.runtime.getURL('popup.html')) return
+  const settings=sender.url===chrome.runtime.getURL('settings.html')
+  if(settings && !['settings','testAlert'].includes(msg.type)) return
+  if(!settings && sender.url!==chrome.runtime.getURL('popup.html')) return
   execute(msg).then(reply)
   return true
-})
-chrome.notifications.onClicked.addListener(async id=>{
-  chrome.notifications.clear(id)
-  const {webmail}=await local.get('webmail')
-  if(webmail) chrome.tabs.create({url:webmail})
-  else await chrome.tabs.create({url:chrome.runtime.getURL('popup.html')})
 })
 async function start(){
   await chrome.alarms.create('check',{periodInMinutes:1})

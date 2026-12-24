@@ -32,10 +32,8 @@
           </svg>
         </button>
         <div id="menu" class="dropdown-menu">
-          <button class="menu-item" id="language">Русский</button>
+          <a class="menu-item" id="settingsBtn" href="settings.html" data-text="settings"></a>
           <a class="menu-item" id="webmailLink" hidden target="_blank" rel="noopener noreferrer" data-text="open"></a>
-          <label class="menu-item" id="notifications" hidden><input type="checkbox" id="notify"> <span data-text="notifications"></span></label>
-          <label class="menu-item" id="imageSettings" data-title="imagePrivacy" hidden><input type="checkbox" id="autoImages"> <span data-text="autoImages"></span></label>
           <button class="menu-item danger" hidden id="logout" data-text="logout"></button>
         </div>
       </div>
@@ -97,6 +95,8 @@
     </form>
     <div id="list"></div>
   </main>
+  <div id="arrival" hidden role="status"></div>
+  <div id="alertError" hidden role="alert" data-text="alertsBlocked"></div>
   <div role="status" id="status"></div>
   <script src="i18n.js"></script>
   <script src="addresses.js"></script>
