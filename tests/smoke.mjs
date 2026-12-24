@@ -38,7 +38,7 @@ await ctx.route('https://webmail.example.com/**',r=>r.fulfill({body:'Webmail'}))
 await w.evaluate(imageOrigin=>{
  self.streamCount=0
  self.emit=(text)=>self.feed.enqueue(new TextEncoder().encode(text))
- self.changes=[];self.n=1;self.alerts=[];self.requests=[]
+ self.readIds=new Set();self.changes=[];self.n=1;self.alerts=[];self.requests=[]
  chrome.permissions.contains=async ({origins})=>origins[0]==='https://mail.example.com/*'
  chrome.permissions.remove=async ()=>true
  chrome.notifications.create=async(id,a)=>alerts.push(a)
@@ -73,16 +73,20 @@ await w.evaluate(imageOrigin=>{
    return new Response(Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+XxwbWQAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png'}})
  }
  if(!opts.body)return Response.json({downloadUrl:'/download/{accountId}/{blobId}/{name}?type={type}',eventSourceUrl:self.noPush?'https://other.example.com/events':'/jmap/eventsource/?types={types}&closeafter={closeafter}&ping={ping}',primaryAccounts:{'urn:ietf:params:jmap:mail':'1'},apiUrl:self.foreign?'https://other.example.com/jmap/':'/jmap/'})
- let ids=Array.from({length:n},(_,i)=>String(n-i))
+ let ids=Array.from({length:n},(_,i)=>String(n-i)).filter(id=>!readIds.has(id))
  function result(name,args){
-   if(name==='Mailbox/get') return {list:[{id:'I',role:'inbox',unreadEmails:n}]}
+   if(name==='Mailbox/get') return {list:[{id:'I',role:'inbox',unreadEmails:ids.length}]}
    if(name==='Email/query') return {ids}
    if(name==='Email/set'){
      changes.push(args.update)
      const updated={},notUpdated={}
      for(const id of Object.keys(args.update)){
        if(self.failId===id) notUpdated[id]={type:'forbidden'}
-       else updated[id]=null
+       else {
+         updated[id]=null
+         if(args.update[id]['keywords/$seen']===null) readIds.delete(id)
+         else readIds.add(id)
+       }
      }
      return {updated,notUpdated}
    }
@@ -202,6 +206,21 @@ assert.equal(await mail.locator('img').last().evaluate(img=>img.naturalWidth),32
 assert.deepEqual(await w.evaluate(()=>changes[0]),{'8':{'keywords/$seen':true}})
 assert.equal(await w.evaluate(()=>chrome.action.getBadgeText({})),'7')
 await capture('reader')
+const alertsBeforeRestore=await w.evaluate(()=>alerts.length)
+assert.equal(await p.getAttribute('#toggleRead','title'),'Mark as unread')
+await w.evaluate(()=>self.failId='8')
+await p.click('#toggleRead')
+await p.waitForSelector('.error')
+assert.equal(await p.innerText('#count'),'7')
+assert.equal(await p.getAttribute('#toggleRead','title'),'Mark as unread')
+await w.evaluate(()=>self.failId=null)
+await p.click('#toggleRead')
+await p.waitForSelector('#toggleRead[title="Mark as read"]:enabled')
+assert.equal(await w.evaluate(()=>chrome.action.getBadgeText({})),'8')
+assert.deepEqual(await w.evaluate(()=>changes.at(-1)),{'8':{'keywords/$seen':null}})
+assert.equal(await p.isVisible('#reader'),true)
+await p.click('#toggleRead')
+await p.waitForSelector('#toggleRead[title="Mark as unread"]:enabled')
 assert.equal(await p.evaluate(()=>messageLink('https://webmail.example.com','M9','A1')),
   'https://webmail.example.com/mail/message/M9?owner=A1')
 assert.equal(await p.evaluate(()=>messageLink('https://webmail.example.com/app/ru/mail/folder/inbox?account=a&view=old#x','M9','A1')),
@@ -217,6 +236,17 @@ for(const selector of ['#subject','#from']){
 assert.equal(await w.evaluate(()=>streamCount),2)
 await p.click('#back')
 assert.equal(await p.locator('.is-read').count(),1)
+await p.click('.mark-unread-btn')
+await p.waitForFunction(()=>document.querySelector('#count').textContent==='8')
+assert.equal(await p.locator('.is-read').count(),0)
+assert.equal(await w.evaluate(async()=>(await chrome.storage.session.get('box')).box.items.filter(m=>m.id==='8').length),1)
+await p.click('#refresh')
+await p.waitForSelector('#refresh:enabled')
+assert.equal(await w.evaluate(()=>alerts.length),alertsBeforeRestore)
+assert.equal(await p.innerText('#count'),'8')
+await p.locator('.mark-read-btn').first().click()
+await p.waitForFunction(()=>document.querySelector('#count').textContent==='7')
+const updatesBeforeReopen=await w.evaluate(()=>changes.length)
 await p.click('#menuBtn')
 await p.click('#autoImages')
 await p.locator('.mail-open').first().click()
@@ -229,7 +259,7 @@ await w.evaluate(()=>self.plain=true)
 await p.locator('.mail-open').first().click()
 await p.waitForSelector('#reader')
 assert.equal(await p.innerText('#body'),'Plain text <b>literal</b>')
-assert.equal(await w.evaluate(()=>changes.length),1)
+assert.equal(await w.evaluate(()=>changes.length),updatesBeforeReopen)
 await p.click('#back')
 await p.locator('.mark-read-btn').first().click()
 await p.waitForFunction(()=>document.querySelector('#count').textContent==='6')

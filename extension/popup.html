@@ -50,6 +50,12 @@
     </div>
     <button class="unread-badge" data-title="markAll"><span id="count"></span> <span data-text="unread"></span></button>
   </div>
+  <template id="unreadIcon">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-7M3 7l9 6 5-3.5"/>
+      <circle cx="20" cy="5" r="3" fill="currentColor" stroke="none"/>
+    </svg>
+  </template>
   <div id="reader" hidden>
     <div class="message-toolbar">
       <button class="icon-btn" id="back" data-title="back">
@@ -62,7 +68,7 @@
         </svg>
       </a>
       <button id="loadImages" data-title="imagePrivacy" data-text="images" hidden></button>
-      <button class="icon-btn" id="retryMark" data-title="mark" hidden>✓</button>
+      <button class="icon-btn" id="toggleRead" hidden></button>
     </div>
     <article id="body" dir="auto" tabindex="0"></article>
   </div>

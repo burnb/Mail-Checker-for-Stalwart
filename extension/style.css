@@ -330,9 +330,10 @@ input::placeholder{color:var(--text-sub);opacity:1}
 .unread-badge:hover{filter:brightness(.95)}
 .mail-item{align-items:flex-start}
 .mail-open{display:flex;flex:1;min-width:0;gap:14px;align-items:flex-start;border:0;background:none;text-align:left;cursor:pointer}
-.mark-read-btn{border:0;background:none;border-radius:6px;color:var(--text-sub);width:30px;height:30px;font-size:19px;cursor:pointer;opacity:0}
-.mail-item:hover .mark-read-btn,.mark-read-btn:focus{opacity:1}
-.mark-read-btn:hover,#retryMark{color:var(--accent)}
+.mark-read-btn,.mark-unread-btn{border:0;background:none;border-radius:6px;color:var(--text-sub);width:30px;height:30px;font-size:19px;cursor:pointer;opacity:0}
+.mail-item:hover .mark-read-btn,.mark-read-btn:focus,.mark-unread-btn{opacity:1}
+.mark-read-btn:hover,.mark-unread-btn:hover,#toggleRead{color:var(--accent)}
+#toggleRead{font-size:21px;flex-shrink:0}
 .mail-item.is-read::before{display:none}
 .is-read .sender,.is-read .subject{color:var(--text-sub);font-weight:400}
 #reader{display:flex;flex-direction:column;min-height:0;height:444px}

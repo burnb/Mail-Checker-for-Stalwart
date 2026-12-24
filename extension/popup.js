@@ -60,6 +60,13 @@ let scrollPosition=0
 let rows=[]
 const seen=new Set()
 
+function readControl(button,m){
+  const read=seen.has(m.id)
+  button.title=t(read?'markUnread':'mark')
+  button.setAttribute('aria-label',button.title)
+  button.replaceChildren(read?$('#unreadIcon').content.cloneNode(true):'✓')
+  button.onclick=()=>mark([m.id],read?m:null)
+}
 function messageRow(m){
   const row=element('div','mail-item')
   const open=element('button','mail-open')
@@ -70,17 +77,15 @@ function messageRow(m){
   open.append(element('span','mail-avatar',Array.from(m.sender)[0]?.toUpperCase()),content)
   open.onclick=()=>openMessage(m)
   row.append(open)
-  if(seen.has(m.id)) row.classList.add('is-read')
-  else {
-    const button=element('button','mark-read-btn','✓')
-    button.title=t('mark')
-    button.setAttribute('aria-label',t('mark'))
-    button.onclick=()=>mark([m.id])
-    row.append(button)
-  }
+  const read=seen.has(m.id)
+  if(read) row.classList.add('is-read')
+  const button=element('button',read?'mark-unread-btn':'mark-read-btn')
+  readControl(button,m)
+  row.append(button)
   return row
 }
 function showList(){
+  if(current) readControl($('#toggleRead'),current)
   $('#list').replaceChildren(...rows.map(messageRow))
   if(!rows.length && state.box?.count===0) $('#list').append(element('div','empty-state',t('empty')))
   $('#count').textContent=state.box?.count??'—'
@@ -127,7 +132,8 @@ async function openMessage(m){
     $('#subject').textContent=m.title
     $('#from').textContent=[m.sender,result.address!==m.sender?result.address:'',stamp(m.time)].filter(Boolean).join(' · ')
     $('#body').replaceChildren(content)
-    $('#retryMark').hidden=true
+    readControl($('#toggleRead'),m)
+    $('#toggleRead').hidden=false
     showReader(m)
     $('#body').scrollTop=0
     $('#back').focus()
@@ -138,24 +144,25 @@ async function openMessage(m){
   } finally {actionBusy(false)}
   if(!seen.has(m.id)) await mark([m.id])
 }
-async function mark(ids){
+async function mark(ids,restore=null){
   if(busy||!ids.length) return
   actionBusy(true)
-  statusText(t('marking'))
+  statusText(t(restore?'markingUnread':'marking'))
   try {
-    const result=await mailRequest('mark',{ids})
+    const result=await mailRequest('mark',{ids,restore})
     state.box=result.box
-    for(const id of result.marked) seen.add(id)
+    for(const id of result.marked){
+      if(restore) seen.delete(id)
+      else seen.add(id)
+    }
     showList()
     statusText(result.error||'',!!result.error)
   } catch(error) {
     statusText(error.message,true)
   } finally {
     actionBusy(false)
-    $('#retryMark').hidden=!current||seen.has(current.id)
   }
 }
-$('#retryMark').onclick=()=>mark([current.id])
 $('.unread-badge').onclick=()=>mark(rows.map(m=>m.id).filter(id=>!seen.has(id)))
 $('#back').onclick=()=>showReader(null)
 function statusText(message,error=false){

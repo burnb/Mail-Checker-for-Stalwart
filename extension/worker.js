@@ -129,20 +129,40 @@ async function mailAction(msg,state,auth){
   if(accountId!==box.accountId) throw Error(t('missing'))
   if(msg.type==='body') return messageBody(client,msg.id,state.server,auth)
   // Patch only the seen keyword, preserving all other flags and labels.
-  const ids=box.items.map(item=>item.id).filter(id=>msg.ids.includes(id))
+  // Read messages are no longer in the unread cache. The popup retains
+  // their original list entries until it is closed or manually refreshed.
+  const restore=msg.restore
+  const ids=restore?[restore.id]:box.items.map(item=>item.id).filter(id=>msg.ids.includes(id))
   if(!ids.length) return {box,marked:[]}
-  const update=Object.fromEntries(ids.map(id=>[id,{'keywords/$seen':true}]))
+  const update=Object.fromEntries(ids.map(id=>[id,{'keywords/$seen':restore?null:true}]))
   const [result]=await call(['Email/set',{update}])
   // A successful update may have a null value in the JMAP response.
   const marked=ids.filter(id=>Object.hasOwn(result.updated||{},id))
   if(marked.length){
-    box.items=box.items.filter(item=>!marked.includes(item.id))
-    box.count=Math.max(0,box.count-marked.length)
+    if(restore){
+      const {history}=await local.get('history')
+      if(history && !history.ids.includes(restore.id)){
+        history.ids=[restore.id,...history.ids].slice(0,200)
+        await local.set({history})
+      }
+      // Use the server count if other clients have also changed the inbox.
+      try { Object.assign(box,await inbox(client)) }
+      catch {
+        if(!box.items.some(item=>item.id===restore.id)){
+          box.items=[restore,...box.items].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).slice(0,20)
+          box.count++
+        }
+        box.updated=0
+      }
+    } else {
+      box.items=box.items.filter(item=>!marked.includes(item.id))
+      box.count=Math.max(0,box.count-marked.length)
+    }
     await session.set({box})
     await unreadBadge(box.count)
-    await chrome.notifications.clear('inbox')
+    if(!restore) await chrome.notifications.clear('inbox')
   }
-  return {box,marked,error:marked.length<ids.length?t('markFailed'):null}
+  return {box,marked,error:marked.length<ids.length?t(restore?'unreadFailed':'markFailed'):null}
 }
 function unreadBadge(count){
   return badge(count>999?'999+':String(count||''),t('inboxTitle')+' '+count)
