@@ -106,9 +106,8 @@
     }
     .account-meta {
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 10px;
+      justify-content: center;
       min-width: 0;
       flex: 1;
     }
@@ -313,7 +312,6 @@ button:disabled{opacity:.6;cursor:wait}
 button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #1178D2;outline-offset:-2px}
 .btn-primary{color:var(--text-dark)}
 .btn-primary:hover{background:#ffca39}
-.folder{background:var(--bg-body);border:1px solid var(--border-color);border-radius:20px;font-size:12px;padding:4px 12px;font-weight:700}
 .user-email{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dropdown-menu{width:178px}
 .menu-item{background:none;border:none;text-decoration:none;text-align:left}

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mail Checker for Stalwart",
   "description": "Check your Stalwart inbox via JMAP with an unread badge, message previews and desktop notifications.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minimum_chrome_version": "120",
   "permissions": ["alarms", "storage", "notifications"],
   "optional_host_permissions": ["https://*/*"],

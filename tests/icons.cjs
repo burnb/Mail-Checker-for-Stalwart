@@ -6,9 +6,9 @@ async function render() {
   const browser = await chromium.launch({channel:'chromium',args:['--disable-gpu']})
   try {
     const page = await browser.newPage({viewport:{width:512,height:512}})
-    await page.setContent('<style>body{margin:0}svg{display:block}</style>'+readFileSync('icon.svg','utf8'))
+    await page.setContent('<style>body{margin:0}svg{display:block;width:512px;height:512px}</style>'+readFileSync('extension/icon.svg','utf8'))
     const src = PNG.sync.read(await page.screenshot({omitBackground:true}))
-    // Downsample with premultiplied alpha to keep the shield edges crisp.
+    // Downsample with premultiplied alpha to keep the icon edges crisp.
     for(const size of [16,32,48,128]){
       const out = new PNG({width:size,height:size})
       const edge = n=>Math.round(n*src.width/size)

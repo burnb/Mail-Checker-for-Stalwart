@@ -55,8 +55,10 @@ npm test
 
 The smoke test loads the extension in a temporary Chromium profile and mocks JMAP, permission prompts and notifications. It checks address validation, cross-origin rejection, sign-in, previews, the badge, notification deduplication, authentication errors and sign-out. No live mailbox is required.
 
-Run `npm run icons` to regenerate the PNG icons from `icon.svg`. Set `PREVIEW=screenshots` when running the tests to capture sample views.
+Run `npm run icons` to regenerate the PNG icons from `extension/icon.svg`. Set `PREVIEW=screenshots` when running the tests to capture sample views.
 
 ## Credits
 
 Popup styles and controls are adapted from [Mail Checker for Zoho](https://github.com/burnb/Mail-Checker-for-Zoho). See the [MIT notice](extension/NOTICE.txt).
+
+The extension icon uses the [Stalwart favicon](https://stalw.art/favicon.svg).
