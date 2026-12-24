@@ -1,0 +1,35 @@
+:root{color-scheme:light;--bg:white;--ink:#172e36;--muted:#546875;--line:#dce5e6;--accent:#096a61;--soft:#e1f4ef}
+:root.dark{color-scheme:dark;--bg:#16232b;--ink:#effafa;--muted:#b0c1cc;--line:#31454e;--accent:#83e5cd;--soft:#244540}
+*{box-sizing:border-box}
+body{margin:0;width:376px;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+header,.line,label:has([type=checkbox]){display:flex;align-items:center;gap:9px}
+header{padding:12px 20px;font-size:17px;font-weight:650;border-bottom:1px solid var(--line)}
+span{flex:1}
+main{padding:16px 21px}
+h1{font-size:23px;letter-spacing:-.6px;margin:0}
+p,small,time,#status,summary div{color:var(--muted)}
+p{margin:1px 0 16px;overflow-wrap:anywhere}
+label{display:block;font-weight:550;font-size:13px}
+input:not([type=checkbox]){border-radius:8px;border:1px solid var(--line);padding:11px;width:100%;margin:5px 0 14px;background:var(--bg);color:inherit;font:inherit;font-weight:400}
+input[type=checkbox]{accent-color:#09776c;margin:0;width:16px;height:16px}
+small{display:block;margin-top:6px;line-height:1.55}
+button,a{cursor:pointer;color:var(--accent);border:0;background:none;font:inherit;border-radius:8px;padding:7px}
+button:hover,summary:hover{background:var(--soft)}
+header button{font:23px/1 system-ui;width:35px;padding:5px}
+button:disabled{opacity:.55;cursor:wait}
+.primary{display:block;width:100%;background:#087469;color:white;padding:11px;text-align:center;text-decoration:none;margin:17px 0 9px;font-weight:600}
+.primary:hover{background:#08655e}
+b{background:var(--soft);color:var(--accent);padding:2px 9px;border-radius:16px}
+#list{max-height:300px;overflow:auto;border-block:1px solid var(--line)}
+details+details{border-top:1px solid var(--line)}
+summary{list-style:none;padding:11px 5px;cursor:pointer}
+summary div,strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+time{float:right;font-size:12px;margin-left:10px}
+details article{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px 14px}
+details[open] summary div{white-space:normal;overflow-wrap:anywhere}
+#status{font-size:12px;margin-top:6px}
+#status.error{color:light-dark(#a33122,#ffa796)}
+#list:has(>small){text-align:center;padding:32px 0}
+[hidden]{display:none!important}
+form h1{margin-bottom:10px}
+form input:not([type=checkbox]){padding:8px;margin-bottom:10px}

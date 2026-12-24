@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Входящие</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header><img width="30" src="32.png" alt="">Stalwart<span></span>
+<button id="refresh" hidden title="Обновить" aria-label="Обновить">↻</button>
+<button id="theme" title="Сменить тему" aria-label="Сменить тему">◐</button></header>
+<main>
+<form hidden>
+<h1>Вход в почту</h1>
+<label>Сервер Stalwart<input required type="url" id="server" placeholder="https://mail.example.com" autocomplete="off"></label>
+<label>Веб-почта (необязательно)<input type="url" id="webmail" placeholder="https://webmail.example.com" autocomplete="off"></label>
+<label>Логин Stalwart<input required maxlength="250" id="login" autocomplete="username" placeholder="name@example.com" pattern="[^:]+"></label>
+<label>Пароль приложения<input required maxlength="500" id="password" type="password" autocomplete="off"></label>
+<label><input id="remember" type="checkbox">Запомнить вход на этом устройстве</label>
+<small id="hint">После перезапуска Chrome потребуется войти снова.</small>
+<button class="primary">Подключить почту</button>
+</form>
+<section hidden>
+<div class="line"><h1>Входящие</h1><b id="count"></b></div>
+<p id="account"></p>
+<div id="list"></div>
+<a class="primary" id="webmailLink" hidden target="_blank" rel="noopener">Открыть веб-почту ↗</a>
+<div class="line"><label><input id="notify" type="checkbox">Уведомления</label><span></span><button id="logout">Выйти</button></div>
+</section>
+<div role="status" id="status">Загрузка…</div>
+</main>
+<script src="addresses.js"></script><script src="popup.js"></script>
+</body></html>

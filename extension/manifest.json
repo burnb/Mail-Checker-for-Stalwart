@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Stalwart • Входящие",
+  "description": "Check your Stalwart inbox via JMAP with an unread badge, message previews and desktop notifications.",
+  "version": "1.1.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["alarms", "storage", "notifications"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html", "default_title": "Stalwart • Входящие"},
+  "icons": {"16":"16.png","32":"32.png","48":"48.png","128":"128.png"}
+}

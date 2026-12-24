@@ -1,0 +1,13 @@
+{
+  "name": "mail-checker-for-stalwart",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node tests/smoke.mjs",
+    "icons": "node tests/icons.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "pngjs": "7.0.0"
+  }
+}
