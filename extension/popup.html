@@ -47,7 +47,17 @@
         <div class="user-email" id="account"></div>
       </div>
     </div>
-    <div class="unread-badge"><span id="count"></span> <span data-text="unread"></span></div>
+    <button class="unread-badge" data-title="markAll"><span id="count"></span> <span data-text="unread"></span></button>
+  </div>
+  <div id="reader" hidden>
+    <div class="message-toolbar">
+      <button class="icon-btn" id="back" data-title="back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 12H4m8-8-8 8 8 8"/></svg>
+      </button>
+      <div class="message-heading"><h2 id="subject"></h2><p id="from"></p></div>
+      <button class="icon-btn" id="retryMark" data-title="mark" hidden>✓</button>
+    </div>
+    <article id="body" dir="auto" tabindex="0"></article>
   </div>
   <main class="content">
     <section class="auth-required" hidden>
@@ -77,6 +87,7 @@
   <div role="status" id="status"></div>
   <script src="i18n.js"></script>
   <script src="addresses.js"></script>
+  <script src="reader.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

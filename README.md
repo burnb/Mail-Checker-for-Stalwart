@@ -28,10 +28,27 @@ Verify the server address before choosing **Connect Stalwart Mail**. Approve acc
 
 Choose **⋮ → Sign Out** to clear the account and change servers. When upgrading from a version with a fixed server, sign in again. The extension discards credentials that were saved without a server address.
 
+## Reading mail
+
+Select a message to load its body. Once readable content is displayed, the extension marks the message as read on the server. Use the back arrow to return. Messages marked as read stay dimmed in the current list until you refresh or reopen the popup.
+
+- Hover over a row and click **✓** to mark it as read without opening it.
+- Click the yellow unread counter to mark **only the displayed unread messages** as read, up to 20 at a time. The count can include messages outside the list.
+- The extension updates only the JMAP `$seen` keyword. The account needs permission to change message flags. If an update fails, the message remains unread and can be retried.
+
+![Reading a sample message](screenshots/reader.png)
+
+Plain text and basic HTML formatting are supported. The reader omits external resources, scripts, active links and attachments. Use **⋮ → Open webmail** for the original message if you configured a webmail URL. Full bodies are fetched on demand and are not written to extension storage.
+
 ## Inbox and notifications
 
-- While Chrome is running, the extension checks for mail about once a minute. Use the refresh button to check immediately.
-- The badge shows the unread inbox count, capped at 999+. Expand a message to preview it without marking it as read.
+While Chrome is running, the extension opens a [JMAP event stream](https://www.rfc-editor.org/rfc/rfc8620.html#section-7.3) to the same HTTPS origin as the server. Email and mailbox events trigger an inbox refresh. The stream requests a heartbeat every 15 seconds and reconnects automatically. The server and any reverse proxy must support unbuffered event streaming.
+
+- **Green dot** — the event stream is active. The extension also reconciles the inbox about every five minutes.
+- **Yellow dot** — connecting or using fallback polling about once a minute. This also covers a suspended Chrome worker. Browser sleep and throttling can delay updates.
+- **Gray dot** — the last mailbox check failed.
+- Open the popup to refresh data older than 15 seconds or click the refresh button to check immediately.
+- The badge shows the unread inbox count, capped at 999+. Reading the snippets in the list does not change message flags.
 - The first check after sign-in is silent. Later checks compare the 20 most recent unread messages with previously seen IDs. Large bursts of mail can result in missed alerts.
 - Notifications can expose the sender and subject on your desktop. Toggle **⋮ → Notifications** to disable them.
 - Click a notification to open your configured webmail page, or the extension inbox if no link was supplied. Webmail handles its own sign-in.
@@ -53,7 +70,7 @@ npx playwright install chromium
 npm test
 ```
 
-The smoke test loads the extension in a temporary Chromium profile and mocks JMAP, permission prompts and notifications. It checks address validation, cross-origin rejection, sign-in, previews, the badge, notification deduplication, authentication errors and sign-out. No live mailbox is required.
+The smoke test loads the extension in a temporary Chromium profile and mocks JMAP, permission prompts and notifications. It checks address validation, cross-origin rejection, sign-in, live events, reconnection, message rendering, read flags, partial failures, the badge, notification deduplication, authentication errors and sign-out. No live mailbox is required.
 
 Run `npm run icons` to regenerate the PNG icons from `extension/icon.svg`. Set `PREVIEW=screenshots` when running the tests to capture sample views.
 

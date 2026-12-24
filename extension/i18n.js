@@ -1,5 +1,15 @@
 let language = 'en'
 const labels = {
+  live: ["Live updates", "Обновление в реальном времени"],
+  polling: ["Checking every minute", "Проверка раз в минуту"],
+  back: ["Back to messages", "К списку писем"],
+  mark: ["Mark as read", "Отметить прочитанным"],
+  markAll: ["Mark all displayed messages as read", "Отметить все показанные письма прочитанными"],
+  markFailed: ["Some messages could not be marked as read. Check your mailbox permissions.", "Не все письма удалось отметить прочитанными. Проверьте права на ящик."],
+  noBody: ["No readable text. Open this message in webmail.", "Нет доступного текста. Откройте письмо в веб-почте."],
+  missing: ["Message unavailable. Refresh the list.", "Письмо недоступно. Обновите список."],
+  reading: ["Opening message…", "Открываем письмо…"],
+  marking: ["Marking as read…", "Отмечаем прочитанным…"],
   theme: ["Toggle theme", "Сменить тему"],
   menu: ["Menu", "Меню"],
   refresh: ["Refresh", "Обновить"],

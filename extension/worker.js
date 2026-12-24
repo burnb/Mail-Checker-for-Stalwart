@@ -1,4 +1,4 @@
-importScripts('i18n.js','addresses.js')
+importScripts('i18n.js','addresses.js','events.js')
 const mail = 'urn:ietf:params:jmap:mail'
 const {local, session} = chrome.storage
 const ready = local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
@@ -14,7 +14,7 @@ async function request(origin, url, auth, body) {
   if (!r.ok) throw Error(t('http')+' '+r.status)
   return r.json()
 }
-async function inbox(server, auth) {
+async function connect(server, auth) {
   if (!await chrome.permissions.contains(sitePermission(server))) {
     throw Error(t('access'))
   }
@@ -32,6 +32,9 @@ async function inbox(server, auth) {
       return result
     })
   }
+  return {call,accountId,eventSourceUrl:s.eventSourceUrl}
+}
+async function inbox({call,accountId}) {
   const [folders] = await call(['Mailbox/get',{properties:['id','role','unreadEmails']}])
   const folder = folders.list.find(f=>f.role==='inbox')
   if(!folder) throw Error(t('folderError'))
@@ -44,7 +47,51 @@ async function inbox(server, auth) {
     id:e.id, sender:e.from?.[0]?.name || e.from?.[0]?.email || t('unknown'),
     title:e.subject || t('subject'), preview:(e.preview||'').slice(0,350), time:e.receivedAt
   }))
-  return {count:folder.unreadEmails,items,updated:Date.now()}
+  return {accountId,count:folder.unreadEmails,items,updated:Date.now()}
+}
+async function messageBody(call,id) {
+  const [result]=await call(['Email/get',{
+    ids:[id], properties:['id','from','textBody','htmlBody','bodyValues'],
+    bodyProperties:['type','partId'],fetchTextBodyValues:true,fetchHTMLBodyValues:true
+  }])
+  const email=result.list.find(item=>item.id===id)
+  if(!email) throw Error(t('missing'))
+  for(const parts of [email.htmlBody,email.textBody]){
+    const body=[]
+    for(const part of parts||[]){
+      const value=email.bodyValues?.[part.partId]
+      if(!value?.value || value.isTruncated || !['text/html','text/plain'].includes(part.type)) continue
+      body.push({html:part.type==='text/html',text:value.value})
+    }
+    if(body.length) return {body,address:email.from?.[0]?.email}
+  }
+  throw Error(t('noBody'))
+}
+
+async function mailAction(msg,state,auth){
+  const box=state.box
+  if(!box || msg.accountId!==box.accountId || msg.server!==state.server) throw Error(t('missing'))
+  const {call,accountId}=await connect(state.server,auth)
+  if(accountId!==box.accountId) throw Error(t('missing'))
+  if(msg.type==='body') return messageBody(call,msg.id)
+  // Patch only the seen keyword, preserving all other flags and labels.
+  const ids=box.items.map(item=>item.id).filter(id=>msg.ids.includes(id))
+  if(!ids.length) return {box,marked:[]}
+  const update=Object.fromEntries(ids.map(id=>[id,{'keywords/$seen':true}]))
+  const [result]=await call(['Email/set',{update}])
+  // A successful update may have a null value in the JMAP response.
+  const marked=ids.filter(id=>Object.hasOwn(result.updated||{},id))
+  if(marked.length){
+    box.items=box.items.filter(item=>!marked.includes(item.id))
+    box.count=Math.max(0,box.count-marked.length)
+    await session.set({box})
+    await unreadBadge(box.count)
+    await chrome.notifications.clear('inbox')
+  }
+  return {box,marked,error:marked.length<ids.length?t('markFailed'):null}
+}
+function unreadBadge(count){
+  return badge(count>999?'999+':String(count||''),t('inboxTitle')+' '+count)
 }
 async function badge(text,title) {
   await chrome.action.setBadgeBackgroundColor({color:text==='!'?'#EF4444':'#1178D2'})
@@ -56,6 +103,7 @@ async function run(msg) {
   const saved=await local.get(['auth','notify','login','history','server','webmail'])
   language=(await local.get('language')).language || 'en'
   if(msg.type==='logout'){
+    stopEvents()
     await local.clear()
     await local.set({language})
     await session.clear()
@@ -80,18 +128,27 @@ async function run(msg) {
   const {server,webmail} = login ? parseAddresses(msg.server,msg.webmail) : parseAddresses(saved.server,saved.webmail)
   const auth=login?btoa(String.fromCharCode(...new TextEncoder().encode(msg.login+':'+msg.password))):cache.auth||saved.auth
   if(!auth){
+    stopEvents()
     if(saved.login) await badge('↗',t('signIn'))
     return {login:saved.login,server,webmail}
   }
   const state={server,webmail,connected:true,login:saved.login,notify:saved.notify!==false,box:cache.box,error:cache.error}
-  if(['state','settings'].includes(msg.type) && cache.box) return state
-  let box
-  try { box=await inbox(server,auth) }
+  if(['body','mark'].includes(msg.type)){
+    try { return await mailAction(msg,state,auth) }
+    catch(error) { return {error:error.message} }
+  }
+  if((msg.type==='settings'||(msg.type==='state'&&stream)) && cache.box?.accountId && (cache.box.items.length || !cache.box.count)) return state
+  let box,client
+  try {
+    client=await connect(server,auth)
+    box=await inbox(client)
+  }
   catch(e) {
     if(login) {
       await chrome.permissions.remove(sitePermission(server))
       return {error:e.message}
     }
+    stopEvents()
     await session.set({error:e.message})
     await badge('!','Stalwart • '+e.message)
     return {...state,error:e.message}
@@ -102,6 +159,7 @@ async function run(msg) {
     await (msg.remember?session:local).remove('auth')
     state.login=msg.login
   }
+  watchEvents(server,auth,client)
   const ids=box.items.map(e=>e.id)
   const previous=login?null:saved.history
   const fresh=previous?box.items.filter(e=>!previous.ids.includes(e.id) &&
@@ -109,7 +167,7 @@ async function run(msg) {
   await local.set({history:{ids:[...new Set([...ids,...(previous?.ids||[])])].slice(0,200),
     oldest:box.items.length===20?Date.parse(box.items.at(-1).time):0}})
   await session.set({box,error:null})
-  await badge(box.count>999?'999+':String(box.count||''),t('inboxTitle')+' '+box.count)
+  await unreadBadge(box.count)
   if(state.notify && fresh.length) {
     await chrome.notifications.create('inbox',{type:'basic',iconUrl:'128.png',
       title:fresh.length===1?fresh[0].sender:t('newMail')+' '+fresh.length,
@@ -139,4 +197,9 @@ async function start(){
 }
 chrome.runtime.onInstalled.addListener(start)
 chrome.runtime.onStartup.addListener(start)
-chrome.alarms.onAlarm.addListener(()=>execute({type:'refresh'}))
+chrome.alarms.onAlarm.addListener(async alarm=>{
+  if(alarm.name!=='check') return
+  const {box}=await session.get('box')
+  const healthy=stream?.last && Date.now()-stream.last<40000
+  if(!healthy || !box || Date.now()-box.updated>=300000) await execute({type:'refresh'})
+})

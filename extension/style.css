@@ -316,8 +316,6 @@ button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{o
 .dropdown-menu{width:178px}
 .menu-item{background:none;border:none;text-decoration:none;text-align:left}
 input[type=checkbox]{accent-color:var(--accent);vertical-align:middle}
-summary{list-style:none}
-details[open] .snippet,details[open] .subject{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;padding:28px 40px;font-size:14px;font-weight:600}
 form h2,.remember,form button{grid-column:1/-1;justify-self:center}
 form h2{font-size:19px}
@@ -328,3 +326,26 @@ form input:not([type=checkbox]){margin-top:7px;width:100%;padding:10px 12px;bord
 #status.error{color:var(--red)}
 #status{flex:none}
 input::placeholder{color:var(--text-sub);opacity:1}
+.unread-badge{cursor:pointer}
+.unread-badge:hover{filter:brightness(.95)}
+.mail-item{align-items:flex-start}
+.mail-open{display:flex;flex:1;min-width:0;gap:14px;align-items:flex-start;border:0;background:none;text-align:left;cursor:pointer}
+.mark-read-btn{border:0;background:none;border-radius:6px;color:var(--text-sub);width:30px;height:30px;font-size:19px;cursor:pointer;opacity:0}
+.mail-item:hover .mark-read-btn,.mark-read-btn:focus{opacity:1}
+.mark-read-btn:hover,#retryMark{color:var(--accent)}
+.mail-item.is-read::before{display:none}
+.is-read .sender,.is-read .subject{color:var(--text-sub);font-weight:400}
+#reader{display:flex;flex-direction:column;min-height:0;height:444px}
+.message-toolbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border-color);background:var(--bg-header)}
+.message-heading{min-width:0;flex:1}
+#subject,#from{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#from{font-size:12px;color:var(--text-sub);margin-top:3px}
+#body{overflow:auto;flex:1;padding:20px 24px;font:15px/1.6 'Segoe UI',system-ui,sans-serif;overflow-wrap:anywhere;user-select:text}
+#body p,#body pre,#body ul,#body ol,#body blockquote,#body h1,#body h2,#body h3{margin:0 0 1em}
+#body ul,#body ol{padding-inline-start:24px}
+#body blockquote{border-inline-start:3px solid var(--text-sub);padding-inline-start:14px;color:var(--text-sub)}
+#body pre,#body .plain{white-space:pre-wrap}
+#body table{max-width:100%;border-collapse:collapse}
+#body td,#body th{padding:3px}
+#body hr{border:0;border-top:1px solid var(--text-sub);margin:14px 0}
+.status-indicator.polling{background:var(--accent)}

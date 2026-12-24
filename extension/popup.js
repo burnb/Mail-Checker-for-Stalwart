@@ -17,7 +17,10 @@ document.addEventListener('click',event=>{
   if(!event.target.closest('#menuBtn')) menu(false)
 })
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape') menu(false)
+  if(event.key==='Escape'){
+    if(current && !$('#menu').classList.contains('show')) showReader(null)
+    menu(false)
+  }
 })
 function translate(){
   document.documentElement.lang=language
@@ -51,23 +54,120 @@ function stamp(value){
   if(date.toDateString()===today.toDateString()) return t('yesterday')
   return date.toLocaleDateString(language,{month:'short',day:'numeric'})
 }
+let current=null
+let busy=false
+let scrollPosition=0
+let rows=[]
+const seen=new Set()
+
 function messageRow(m){
-  const details=element('details','')
-  const summary=element('summary','mail-item')
-  const content=element('div','mail-content')
-  const top=element('div','mail-row-top')
+  const row=element('div','mail-item')
+  const open=element('button','mail-open')
+  const content=element('span','mail-content')
+  const top=element('span','mail-row-top')
   top.append(element('strong','sender',m.sender),element('time','time',stamp(m.time)))
-  content.append(top,element('div','subject',m.title),element('article','snippet',m.preview||t('preview')))
-  summary.append(element('div','mail-avatar',Array.from(m.sender)[0]?.toUpperCase()),content)
-  details.append(summary)
-  return details
+  content.append(top,element('span','subject',m.title),element('span','snippet',m.preview||t('preview')))
+  open.append(element('span','mail-avatar',Array.from(m.sender)[0]?.toUpperCase()),content)
+  open.onclick=()=>openMessage(m)
+  row.append(open)
+  if(seen.has(m.id)) row.classList.add('is-read')
+  else {
+    const button=element('button','mark-read-btn','✓')
+    button.title=t('mark')
+    button.setAttribute('aria-label',t('mark'))
+    button.onclick=()=>mark([m.id])
+    row.append(button)
+  }
+  return row
 }
+function showList(){
+  $('#list').replaceChildren(...rows.map(messageRow))
+  if(!rows.length && state.box?.count===0) $('#list').append(element('div','empty-state',t('empty')))
+  $('#count').textContent=state.box?.count??'—'
+  $('.unread-badge').disabled=!rows.some(m=>!seen.has(m.id))
+}
+function showReader(message){
+  current=message
+  $('#reader').hidden=!message
+  $('main').hidden=!!message
+  $('.user-account-bar').hidden=!!message||!state.connected
+  $('#refresh').hidden=!!message||!state.connected
+  if(!message){
+    $('#body').replaceChildren()
+    $('.content').scrollTop=scrollPosition
+  }
+}
+function actionBusy(value){
+  busy=value
+  for(const node of document.querySelectorAll('button:not(#theme):not(#back),input')) node.disabled=value
+  if(!value) $('.unread-badge').disabled=!rows.some(m=>!seen.has(m.id))
+}
+async function mailRequest(type,params){
+  const response=await chrome.runtime.sendMessage({type,server:state.server,accountId:state.box.accountId,...params})
+  if(response.error && !response.box) throw Error(response.error)
+  if(!response.body && !response.box) throw Error(t('missing'))
+  return response
+}
+async function openMessage(m){
+  if(busy) return
+  actionBusy(true)
+  statusText(t('reading'))
+  try {
+    const result=await mailRequest('body',{id:m.id})
+    const content=emailContent(result.body)
+    scrollPosition=$('.content').scrollTop
+    $('#subject').textContent=$('#subject').title=m.title
+    $('#from').textContent=[m.sender,result.address!==m.sender?result.address:'',stamp(m.time)].filter(Boolean).join(' · ')
+    $('#body').replaceChildren(content)
+    $('#retryMark').hidden=true
+    showReader(m)
+    $('#body').scrollTop=0
+    $('#back').focus()
+    statusText('')
+  } catch(error) {
+    statusText(error.message,true)
+    return
+  } finally {actionBusy(false)}
+  if(!seen.has(m.id)) await mark([m.id])
+}
+async function mark(ids){
+  if(busy||!ids.length) return
+  actionBusy(true)
+  statusText(t('marking'))
+  try {
+    const result=await mailRequest('mark',{ids})
+    state.box=result.box
+    for(const id of result.marked) seen.add(id)
+    showList()
+    statusText(result.error||'',!!result.error)
+  } catch(error) {
+    statusText(error.message,true)
+  } finally {
+    actionBusy(false)
+    $('#retryMark').hidden=!current||seen.has(current.id)
+  }
+}
+$('#retryMark').onclick=()=>mark([current.id])
+$('.unread-badge').onclick=()=>mark(rows.map(m=>m.id).filter(id=>!seen.has(id)))
+$('#back').onclick=()=>showReader(null)
 function statusText(message,error=false){
   $('#status').textContent=message
   $('#status').classList.toggle('error',error)
 }
+let liveAt=0
+function connectionStatus(){
+  const indicator=$('.status-indicator')
+  const live=Date.now()-liveAt<40000
+  indicator.classList.toggle('offline',!!state.error)
+  indicator.classList.toggle('polling',!live && !state.error)
+  indicator.title=[state.error||t(live?'live':'polling'),state.box?t('updated')+' '+stamp(state.box.updated):''].filter(Boolean).join(' · ')
+}
 function render(s){
   state=s
+  rows=s.box?.items||[]
+  seen.clear()
+  scrollPosition=0
+  showReader(null)
   const connected=!!s.connected
   for(const id of ['.user-account-bar','#notifications','#logout','#refresh']) $(id).hidden=!connected
   $('#webmailLink').hidden=!connected||!s.webmail
@@ -82,17 +182,14 @@ function render(s){
     $('#initial').textContent=Array.from(s.login)[0].toUpperCase()
     $('#notify').checked=s.notify
     $('#count').textContent=s.box?.count??'—'
-    $('.status-indicator').classList.toggle('offline',!!s.error)
-    $('.status-indicator').title=s.box?t('updated')+' '+stamp(s.box.updated):''
-    for(const m of s.box?.items||[]) $('#list').append(messageRow(m))
-    if(s.box?.count===0) $('#list').append(element('div','empty-state',t('empty')))
+    connectionStatus()
+    showList()
   }
   statusText(s.error||(s.box?.count>20?t('limit'):''),!!s.error)
 }
 async function update(type,params={}){
   statusText(t('loading'))
-  const controls=document.querySelectorAll('button:not(#theme),input')
-  controls.forEach(c=>c.disabled=true)
+  actionBusy(true)
   try {
     const s=await chrome.runtime.sendMessage({type,...params})
     if(type==='state'&&!s.connected){
@@ -108,7 +205,7 @@ async function update(type,params={}){
     return s
   } catch {
     statusText(t('failed'),true)
-  } finally {controls.forEach(c=>c.disabled=false)}
+  } finally {actionBusy(false)}
 }
 $('#connect').onclick=()=>{
   editing=true
@@ -127,10 +224,31 @@ $('form').onsubmit=async e=>{
     await update('login',params)
   } catch(error) { statusText(error.message,true) }
 }
-$('#notify').onchange=e=>update('settings',{notify:e.target.checked})
+$('#notify').onchange=async e=>{
+  const result=await chrome.runtime.sendMessage({type:'settings',notify:e.target.checked})
+  if(result.connected) state.notify=result.notify
+}
 $('#logout').onclick=()=>update('logout')
 $('#refresh').onclick=()=>update('refresh')
+// Reflect the next scheduled check without closing a message being read.
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area!=='session') return
+  if(changes.liveAt) liveAt=changes.liveAt.newValue||0
+  if(changes.error) state.error=changes.error.newValue
+  connectionStatus()
+  const box=changes.box?.newValue
+  if(!box||busy||!state.connected||box.accountId!==state.box?.accountId) return
+  state.box=box
+  connectionStatus()
+  const unread=new Set(box.items.map(m=>m.id))
+  const retained=rows.filter(m=>seen.has(m.id)&&!unread.has(m.id))
+  for(const id of unread) seen.delete(id)
+  rows=[...box.items,...retained]
+  showList()
+})
 async function start(){
+  liveAt=(await chrome.storage.session.get('liveAt')).liveAt||0
+  setInterval(connectionStatus,10000)
   language=(await chrome.storage.local.get('language')).language||'en'
   translate()
   const s=await update('state')
