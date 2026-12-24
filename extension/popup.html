@@ -35,6 +35,7 @@
           <button class="menu-item" id="language">Русский</button>
           <a class="menu-item" id="webmailLink" hidden target="_blank" rel="noopener noreferrer" data-text="open"></a>
           <label class="menu-item" id="notifications" hidden><input type="checkbox" id="notify"> <span data-text="notifications"></span></label>
+          <label class="menu-item" id="imageSettings" data-title="imagePrivacy" hidden><input type="checkbox" id="autoImages"> <span data-text="autoImages"></span></label>
           <button class="menu-item danger" hidden id="logout" data-text="logout"></button>
         </div>
       </div>
@@ -42,9 +43,9 @@
   </header>
   <div class="user-account-bar" hidden>
     <div class="user-info">
-      <div class="user-avatar"><span id="initial"></span><div class="status-indicator"></div></div>
+      <a class="user-avatar" target="_blank" rel="noopener noreferrer"><span id="initial"></span><div class="status-indicator"></div></a>
       <div class="account-meta">
-        <div class="user-email" id="account"></div>
+        <a class="user-email" id="account" target="_blank" rel="noopener noreferrer"></a>
       </div>
     </div>
     <button class="unread-badge" data-title="markAll"><span id="count"></span> <span data-text="unread"></span></button>
@@ -55,6 +56,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 12H4m8-8-8 8 8 8"/></svg>
       </button>
       <div class="message-heading"><h2 id="subject"></h2><p id="from"></p></div>
+      <button id="loadImages" data-title="imagePrivacy" data-text="images" hidden></button>
       <button class="icon-btn" id="retryMark" data-title="mark" hidden>✓</button>
     </div>
     <article id="body" dir="auto" tabindex="0"></article>

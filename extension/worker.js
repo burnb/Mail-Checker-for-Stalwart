@@ -32,7 +32,7 @@ async function connect(server, auth) {
       return result
     })
   }
-  return {call,accountId,eventSourceUrl:s.eventSourceUrl}
+  return {call,accountId,eventSourceUrl:s.eventSourceUrl,downloadUrl:s.downloadUrl}
 }
 async function inbox({call,accountId}) {
   const [folders] = await call(['Mailbox/get',{properties:['id','role','unreadEmails']}])
@@ -49,10 +49,59 @@ async function inbox({call,accountId}) {
   }))
   return {accountId,count:folder.unreadEmails,items,updated:Date.now()}
 }
-async function messageBody(call,id) {
+async function embeddedImages(email,client,server,auth){
+  if(!client.downloadUrl) return []
+  const parts=new Map()
+  function collect(part){
+    if(!part) return
+    if(part.cid && part.blobId && /^image\/(png|jpe?g|gif|webp|avif|bmp|x-icon)$/i.test(part.type)){
+      parts.set(part.cid,part)
+    }
+    for(const child of part.subParts||[]) collect(child)
+  }
+  collect(email.bodyStructure)
+  for(const part of [...(email.attachments||[]),...(email.htmlBody||[])]) collect(part)
+  const images=[]
+  // Leave room for base64 expansion in the extension message channel.
+  let remaining=20*1024*1024
+  const queue=[...parts.values()].slice(0,64)
+  async function download(){
+    while(queue.length){
+      const part=queue.shift()
+      if(!Number.isSafeInteger(part.size)||part.size<1||part.size>remaining) continue
+      remaining-=part.size
+      try {
+        const params={accountId:client.accountId,blobId:part.blobId,type:part.type,name:'inline'}
+        const url=new URL(client.downloadUrl.replace(/\{(accountId|blobId|type|name)\}/g,
+          (_,key)=>encodeURIComponent(params[key])),server)
+        if(url.origin!==server || url.protocol!=='https:' || url.username || url.password) continue
+        const response=await fetch(url,{
+          headers:{Authorization:'Basic '+auth},cache:'no-store',credentials:'omit',
+          redirect:'error',signal:AbortSignal.timeout(8500)
+        })
+        if(!response.ok) continue
+        const blob=await response.blob()
+        if(blob.size>part.size) continue
+        const reader=new FileReader()
+        const data=await new Promise((resolve,reject)=>{
+          reader.onload=()=>resolve(reader.result)
+          reader.onerror=reject
+          reader.readAsDataURL(blob.slice(0,blob.size,part.type))
+        })
+        images.push([part.cid,data])
+      } catch {
+        // A missing inline image must not make the rest of the email unreadable.
+      }
+    }
+  }
+  await Promise.all([download(),download(),download(),download()])
+  return images
+}
+async function messageBody(client,id,server,auth) {
+  const {call}=client
   const [result]=await call(['Email/get',{
-    ids:[id], properties:['id','from','textBody','htmlBody','bodyValues'],
-    bodyProperties:['type','partId'],fetchTextBodyValues:true,fetchHTMLBodyValues:true
+    ids:[id], properties:['id','from','textBody','htmlBody','bodyValues','bodyStructure','attachments'],
+    bodyProperties:['type','partId','cid','size','blobId','subParts'],fetchTextBodyValues:true,fetchHTMLBodyValues:true
   }])
   const email=result.list.find(item=>item.id===id)
   if(!email) throw Error(t('missing'))
@@ -63,7 +112,11 @@ async function messageBody(call,id) {
       if(!value?.value || value.isTruncated || !['text/html','text/plain'].includes(part.type)) continue
       body.push({html:part.type==='text/html',text:value.value})
     }
-    if(body.length) return {body,address:email.from?.[0]?.email}
+    if(body.length){
+      const images=body.some(part=>part.html && /cid:/i.test(part.text))
+        ? await embeddedImages(email,client,server,auth) : []
+      return {body,images,address:email.from?.[0]?.email}
+    }
   }
   throw Error(t('noBody'))
 }
@@ -71,9 +124,10 @@ async function messageBody(call,id) {
 async function mailAction(msg,state,auth){
   const box=state.box
   if(!box || msg.accountId!==box.accountId || msg.server!==state.server) throw Error(t('missing'))
-  const {call,accountId}=await connect(state.server,auth)
+  const client=await connect(state.server,auth)
+  const {call,accountId}=client
   if(accountId!==box.accountId) throw Error(t('missing'))
-  if(msg.type==='body') return messageBody(call,msg.id)
+  if(msg.type==='body') return messageBody(client,msg.id,state.server,auth)
   // Patch only the seen keyword, preserving all other flags and labels.
   const ids=box.items.map(item=>item.id).filter(id=>msg.ids.includes(id))
   if(!ids.length) return {box,marked:[]}

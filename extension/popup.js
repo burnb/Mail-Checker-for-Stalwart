@@ -94,6 +94,8 @@ function showReader(message){
   $('#refresh').hidden=!!message||!state.connected
   if(!message){
     $('#body').replaceChildren()
+    $('#loadImages').onclick=null
+    $('#loadImages').hidden=true
     $('.content').scrollTop=scrollPosition
   }
 }
@@ -114,7 +116,7 @@ async function openMessage(m){
   statusText(t('reading'))
   try {
     const result=await mailRequest('body',{id:m.id})
-    const content=emailContent(result.body)
+    const content=emailContent(result.body,result.images,m.title)
     scrollPosition=$('.content').scrollTop
     $('#subject').textContent=$('#subject').title=m.title
     $('#from').textContent=[m.sender,result.address!==m.sender?result.address:'',stamp(m.time)].filter(Boolean).join(' · ')
@@ -170,6 +172,7 @@ function render(s){
   showReader(null)
   const connected=!!s.connected
   for(const id of ['.user-account-bar','#notifications','#logout','#refresh']) $(id).hidden=!connected
+  $('#imageSettings').hidden=!connected
   $('#webmailLink').hidden=!connected||!s.webmail
   $('#webmailLink').href=s.webmail||''
   $('.auth-required').hidden=connected||editing
@@ -178,7 +181,11 @@ function render(s){
   if(connected){
     $('#password').value=''
     $('#account').textContent=s.login
-    $('#account').title=new URL(s.server).host
+    for(const link of [$('#account'),$('.user-avatar')]){
+      link.href=s.webmail||s.server
+      link.title=(s.webmail?t('open'):t('serverLink'))+' · '+new URL(link.href).host
+      link.setAttribute('aria-label',s.login+' · '+link.title)
+    }
     $('#initial').textContent=Array.from(s.login)[0].toUpperCase()
     $('#notify').checked=s.notify
     $('#count').textContent=s.box?.count??'—'
@@ -198,6 +205,7 @@ async function update(type,params={}){
     }
     if(type==='logout'){
       editing=false
+      $('#autoImages').checked=false
       $('form').reset()
       $('#remember').onchange()
     }
@@ -224,6 +232,11 @@ $('form').onsubmit=async e=>{
     await update('login',params)
   } catch(error) { statusText(error.message,true) }
 }
+$('#autoImages').onchange=async e=>{
+  const autoImages=e.target.checked
+  await chrome.storage.local.set({autoImages})
+  if(current && autoImages && !$('#loadImages').hidden) $('#loadImages').click()
+}
 $('#notify').onchange=async e=>{
   const result=await chrome.runtime.sendMessage({type:'settings',notify:e.target.checked})
   if(result.connected) state.notify=result.notify
@@ -249,7 +262,9 @@ chrome.storage.onChanged.addListener((changes,area)=>{
 async function start(){
   liveAt=(await chrome.storage.session.get('liveAt')).liveAt||0
   setInterval(connectionStatus,10000)
-  language=(await chrome.storage.local.get('language')).language||'en'
+  const prefs=await chrome.storage.local.get(['language','autoImages'])
+  language=prefs.language||'en'
+  $('#autoImages').checked=prefs.autoImages===true
   translate()
   const s=await update('state')
   if(s?.connected && Date.now()-s.box?.updated>15000) await update('refresh')

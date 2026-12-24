@@ -1,15 +1,41 @@
 import {chromium} from 'playwright'
 import path from 'node:path'
 import assert from 'node:assert/strict'
+import {createServer} from 'node:https'
+import {readFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {X509Certificate,createHash} from 'node:crypto'
+import {once} from 'node:events'
+
+// Use a temporary, pinned local certificate for real image requests in sandboxed frames.
+const pem=execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+  '-keyout','-','-out','-','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1'],
+  {encoding:'utf8',stdio:['ignore','pipe','ignore']})
+const cert=pem.slice(pem.indexOf('-----BEGIN CERTIFICATE-----'))
+const key=pem.slice(0,pem.indexOf('-----BEGIN CERTIFICATE-----'))
+const pin=createHash('sha256').update(new X509Certificate(cert).publicKey.export({type:'spki',format:'der'})).digest('base64')
+let external=0
+const server=createServer({key,cert},(req,res)=>{
+  assert.equal(req.url,'/pixel')
+  assert.equal(req.headers.authorization,undefined)
+  assert.equal(req.headers.referer,undefined)
+  external++
+  res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'})
+  res.end(readFileSync('extension/32.png'))
+})
+server.listen(0,'127.0.0.1')
+await once(server,'listening')
+server.unref()
 const ext=path.resolve('extension')
-const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,ignoreDefaultArgs:['--disable-extensions'],args:['--disable-gpu','--disable-dev-shm-usage','--load-extension='+ext,'--disable-extensions-except='+ext]})
+const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,ignoreDefaultArgs:['--disable-extensions'],args:['--ignore-certificate-errors-spki-list='+pin,'--disable-gpu','--disable-dev-shm-usage','--load-extension='+ext,'--disable-extensions-except='+ext]})
 try {
 const w=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:5000})
 console.log(w.url())
 const p=await ctx.newPage()
 p.setDefaultTimeout(4000)
 p.on('pageerror',console.log)
-await w.evaluate(()=>{
+await ctx.route('https://webmail.example.com/**',r=>r.fulfill({body:'Webmail'}))
+await w.evaluate(imageOrigin=>{
  self.streamCount=0
  self.emit=(text)=>self.feed.enqueue(new TextEncoder().encode(text))
  self.changes=[];self.n=1;self.alerts=[];self.requests=[]
@@ -42,7 +68,11 @@ await w.evaluate(()=>{
      emit('event: ping\ndata: {"interval":15}\n\n')
    }}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}})
  }
- if(!opts.body)return Response.json({eventSourceUrl:self.noPush?'https://other.example.com/events':'/jmap/eventsource/?types={types}&closeafter={closeafter}&ping={ping}',primaryAccounts:{'urn:ietf:params:jmap:mail':'1'},apiUrl:self.foreign?'https://other.example.com/jmap/':'/jmap/'})
+ if(String(url).includes('/download/')){
+   self.cidAuth=opts.headers.Authorization.startsWith('Basic ')
+   return new Response(Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+XxwbWQAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png'}})
+ }
+ if(!opts.body)return Response.json({downloadUrl:'/download/{accountId}/{blobId}/{name}?type={type}',eventSourceUrl:self.noPush?'https://other.example.com/events':'/jmap/eventsource/?types={types}&closeafter={closeafter}&ping={ping}',primaryAccounts:{'urn:ietf:params:jmap:mail':'1'},apiUrl:self.foreign?'https://other.example.com/jmap/':'/jmap/'})
  let ids=Array.from({length:n},(_,i)=>String(n-i))
  function result(name,args){
    if(name==='Mailbox/get') return {list:[{id:'I',role:'inbox',unreadEmails:n}]}
@@ -59,16 +89,23 @@ await w.evaluate(()=>{
    if(args.fetchHTMLBodyValues && args.fetchTextBodyValues){
      const id=args.ids[0]
      if(self.missing) return {list:[],notFound:[id]}
-     const html='<p>Hi Alex,</p><p>I’ve added the latest mockups to the agenda. Can we start with the mobile layout?</p><p><strong>Thursday’s review</strong></p><ol><li>Mobile navigation</li><li>Sign-in and onboarding</li><li>Next steps</li></ol><p>Thanks,<br>Maya</p><img src="https://blocked.example.com/pixel"><script>bad()</script><style>body{display:none}</style>'
+     const html=`<html><head><style>.hero{background:#173651;color:white;padding:18px 24px}body{margin:0;background:#eff4f8;font:15px/1.45 Arial}</style></head>
+     <body><table width="100%" cellspacing="0"><tr><td class="hero"><img src="cid:logo%40example.com" width="22" height="22" style="vertical-align:middle;border-radius:50%"> &nbsp; STUDIO &nbsp; / &nbsp; <strong>Thursday’s review</strong></td></tr>
+     <tr><td style="padding:18px 28px;color:#18354c"><h2 style="margin:0;color:#156592">Design review · 10:00</h2>
+     <p>Hi Alex,</p><p>I’ve added the latest mockups to the agenda. Can we start with the mobile layout?</p>
+     <ol><li>Mobile navigation</li><li>Sign-in and onboarding</li><li>Next steps</li></ol>
+     <a href="https://webmail.example.com/agenda" style="color:#156592">View the agenda →</a>
+     <img width="1" height="1" src="${imageOrigin}/pixel" onload="bad()"></td></tr></table>
+     <script>bad()</script><meta http-equiv="refresh" content="0;url=${imageOrigin}/nav"></body></html>`
      const part={partId:'1',type:self.plain?'text/plain':'text/html'}
-     return {list:[{id,from:[{email:'maya@example.com'}],htmlBody:self.plain?[]:[part],textBody:[part],
+     return {list:[{id,bodyStructure:{subParts:[{type:'image/png',cid:'logo@example.com',blobId:'B123',size:80}]},from:[{email:'maya@example.com'}],htmlBody:self.plain?[]:[part],textBody:[part],
        bodyValues:{'1':{value:self.plain?'Plain text <b>literal</b>':html}}}]}
    }
    return {list:ids.map(email)}
  }
  return Response.json({methodResponses:JSON.parse(opts.body).methodCalls.map(([name,args,id])=>[name,result(name,args),id])})
  }
-})
+},'https://127.0.0.1:'+server.address().port)
 await p.goto(w.url().replace('worker.js','popup.html'))
 await p.evaluate(()=>{
   chrome.permissions.request=async ({origins})=>origins[0]==='https://mail.example.com/*'
@@ -111,6 +148,13 @@ await w.evaluate(()=>self.foreign=false)
 await p.click('form button')
 await p.waitForSelector('.mail-open')
 assert.equal(await p.getAttribute('#webmailLink','href'),'https://webmail.example.com/inbox')
+for(const selector of ['#account','.user-avatar']){
+  const opened=ctx.waitForEvent('page',{timeout:4000})
+  await p.click(selector)
+  const tab=await opened
+  await tab.waitForURL('https://webmail.example.com/inbox',{timeout:4000})
+  await tab.close()
+}
 assert.equal(await w.evaluate(()=>streamURL),'https://mail.example.com:8443/jmap/eventsource/?types=Email,Mailbox&closeafter=no&ping=15')
 assert.equal(await w.evaluate(()=>streamHeaders),true)
 assert.ok(await w.evaluate(()=>requests.includes('https://mail.example.com:8443/jmap/')))
@@ -143,14 +187,32 @@ await w.evaluate(()=>self.missing=false)
 await p.locator('.mail-open').first().click()
 await p.waitForSelector('#reader')
 await p.waitForFunction(()=>document.querySelector('#count').textContent==='7')
-assert.equal(await p.innerText('#body strong'),'Thursday’s review')
-assert.equal(await p.locator('#body img,#body script,#body style').count(),0)
+const mail=p.frameLocator('#body iframe')
+assert.equal(await mail.locator('strong').innerText(),'Thursday’s review')
+assert.equal(await mail.locator('script,meta[http-equiv="refresh"],[onload]').count(),0)
+assert.equal(await mail.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 54, 81)')
+assert.ok(await w.evaluate(()=>self.cidAuth))
+assert.ok((await mail.locator('img').first().getAttribute('src')).startsWith('data:image/png;base64,'))
+assert.equal(await mail.locator('img').first().evaluate(img=>img.naturalWidth),1)
+assert.equal(external,0)
+await p.click('#loadImages')
+await p.waitForTimeout(300)
+assert.equal(external,1)
+assert.equal(await mail.locator('img').last().evaluate(img=>img.naturalWidth),32)
 assert.deepEqual(await w.evaluate(()=>changes[0]),{'8':{'keywords/$seen':true}})
 assert.equal(await w.evaluate(()=>chrome.action.getBadgeText({})),'7')
 await capture('reader')
 assert.equal(await w.evaluate(()=>streamCount),2)
 await p.click('#back')
 assert.equal(await p.locator('.is-read').count(),1)
+await p.click('#menuBtn')
+await p.click('#autoImages')
+await p.locator('.mail-open').first().click()
+await p.waitForSelector('#reader')
+await mail.locator('img').last().evaluate(img=>img.decode())
+assert.equal(external,2)
+assert.equal(await p.isVisible('#loadImages'),false)
+await p.click('#back')
 await w.evaluate(()=>self.plain=true)
 await p.locator('.mail-open').first().click()
 await p.waitForSelector('#reader')
@@ -186,6 +248,7 @@ await p.waitForSelector('.error')
 await p.click('#menuBtn')
 await p.click('#logout')
 await p.waitForSelector('#connect')
+assert.equal(await p.isChecked('#autoImages'),false)
 assert.equal(await w.evaluate(async()=>!!((await chrome.storage.local.get()).auth||(await chrome.storage.session.get()).auth)),false)
 console.log('PASS')
-}finally{await ctx.close()}
+}finally{await ctx.close();server.close()}

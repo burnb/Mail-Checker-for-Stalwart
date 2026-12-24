@@ -1,5 +1,9 @@
 let language = 'en'
 const labels = {
+  autoImages: ["Always load images", "Всегда загружать картинки"],
+  images: ["Load images", "Загрузить картинки"],
+  imagePrivacy: ["External images may tell the sender you opened this message.", "Внешние картинки могут сообщить отправителю об открытии письма."],
+  serverLink: ["Open server", "Открыть сервер"],
   live: ["Live updates", "Обновление в реальном времени"],
   polling: ["Checking every minute", "Проверка раз в минуту"],
   back: ["Back to messages", "К списку писем"],

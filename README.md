@@ -26,6 +26,8 @@ Choose **Connect Stalwart Mail** to open the form.
 
 Verify the server address before choosing **Connect Stalwart Mail**. Approve access to that host in Chrome. The server must support HTTP Basic authentication at `/jmap/session` and return a JMAP API URL on the same origin. Redirects and cross-origin API URLs are rejected.
 
+Click your email address or avatar to open webmail in a new tab. If no webmail URL is configured, these shortcuts open the Stalwart server URL.
+
 Choose **⋮ → Sign Out** to clear the account and change servers. When upgrading from a version with a fixed server, sign in again. The extension discards credentials that were saved without a server address.
 
 ## Reading mail
@@ -38,7 +40,11 @@ Select a message to load its body. Once readable content is displayed, the exten
 
 ![Reading a sample message](screenshots/reader.png)
 
-Plain text and basic HTML formatting are supported. The reader omits external resources, scripts, active links and attachments. Use **⋮ → Open webmail** for the original message if you configured a webmail URL. Full bodies are fetched on demand and are not written to extension storage.
+HTML messages open in a sandboxed frame with the original tables, inline styles, embedded style sheets and images. HTTP and HTTPS links open in a new tab. Scripts, forms, external stylesheets and nested frames are blocked. Plain text messages remain plain text.
+
+- Embedded raster images referenced by Content-ID are fetched directly from your JMAP server (up to 64 images and 20 MiB per message). Inline data images also work.
+- Choose **Load images** to load external HTTPS images for the current message. For automatic loading, enable **⋮ → Always load images**. External requests can reveal that you opened an email. This setting is off by default and resets on sign-out.
+- Use **⋮ → Open webmail** for attachments and unsupported content. Full message bodies and images are not saved to extension storage.
 
 ## Inbox and notifications
 
@@ -62,7 +68,7 @@ Chrome stores the server and webmail addresses, login, notification preference a
 
 ## Development
 
-Use Node.js 22 or later. Run these commands from the repository root.
+Use Node.js 22 or later and OpenSSL 3 for the local HTTPS image test. Run these commands from the repository root.
 
 ```sh
 npm ci
@@ -70,7 +76,7 @@ npx playwright install chromium
 npm test
 ```
 
-The smoke test loads the extension in a temporary Chromium profile and mocks JMAP, permission prompts and notifications. It checks address validation, cross-origin rejection, sign-in, live events, reconnection, message rendering, read flags, partial failures, the badge, notification deduplication, authentication errors and sign-out. No live mailbox is required.
+The smoke test loads the extension in a temporary Chromium profile and mocks JMAP, permission prompts and notifications. It checks address validation, cross-origin rejection, sign-in, live events, reconnection, message rendering, read flags, partial failures, the badge, notification deduplication, authentication errors and sign-out. The test also serves a sample image over loopback HTTPS with a temporary in-memory certificate. No live mailbox is required.
 
 Run `npm run icons` to regenerate the PNG icons from `extension/icon.svg`. Set `PREVIEW=screenshots` when running the tests to capture sample views.
 
