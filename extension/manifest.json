@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mail Checker for Stalwart",
   "description": "Read Stalwart mail, mark messages as read and get live JMAP notifications in Chrome.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "minimum_chrome_version": "120",
   "permissions": ["alarms", "storage", "notifications"],
   "optional_host_permissions": ["https://*/*"],

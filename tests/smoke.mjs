@@ -202,6 +202,18 @@ assert.equal(await mail.locator('img').last().evaluate(img=>img.naturalWidth),32
 assert.deepEqual(await w.evaluate(()=>changes[0]),{'8':{'keywords/$seen':true}})
 assert.equal(await w.evaluate(()=>chrome.action.getBadgeText({})),'7')
 await capture('reader')
+assert.equal(await p.evaluate(()=>messageLink('https://webmail.example.com','M9','A1')),
+  'https://webmail.example.com/mail/message/M9?owner=A1')
+assert.equal(await p.evaluate(()=>messageLink('https://webmail.example.com/app/ru/mail/folder/inbox?account=a&view=old#x','M9','A1')),
+  'https://webmail.example.com/app/ru/mail/message/M9?account=a&owner=A1')
+assert.equal(await p.evaluate(()=>messageLink('','M9','A1')),null)
+for(const selector of ['#subject','#from']){
+  const opened=ctx.waitForEvent('page',{timeout:4000})
+  await p.click(selector)
+  const tab=await opened
+  await tab.waitForURL('https://webmail.example.com/mail/message/8?owner=1',{timeout:4000})
+  await tab.close()
+}
 assert.equal(await w.evaluate(()=>streamCount),2)
 await p.click('#back')
 assert.equal(await p.locator('.is-read').count(),1)

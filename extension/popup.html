@@ -55,7 +55,12 @@
       <button class="icon-btn" id="back" data-title="back">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 12H4m8-8-8 8 8 8"/></svg>
       </button>
-      <div class="message-heading"><h2 id="subject"></h2><p id="from"></p></div>
+      <a class="message-heading" target="_blank" rel="noopener noreferrer">
+        <div class="heading-text"><h2 id="subject"></h2><p id="from"></p></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/>
+        </svg>
+      </a>
       <button id="loadImages" data-title="imagePrivacy" data-text="images" hidden></button>
       <button class="icon-btn" id="retryMark" data-title="mark" hidden>✓</button>
     </div>

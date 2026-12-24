@@ -1,5 +1,6 @@
 let language = 'en'
 const labels = {
+  openMessage: ["Open this message in webmail", "Открыть это письмо в веб-почте"],
   autoImages: ["Always load images", "Всегда загружать картинки"],
   images: ["Load images", "Загрузить картинки"],
   imagePrivacy: ["External images may tell the sender you opened this message.", "Внешние картинки могут сообщить отправителю об открытии письма."],

@@ -93,6 +93,7 @@ function showReader(message){
   $('.user-account-bar').hidden=!!message||!state.connected
   $('#refresh').hidden=!!message||!state.connected
   if(!message){
+    $('.message-heading').removeAttribute('href')
     $('#body').replaceChildren()
     $('#loadImages').onclick=null
     $('#loadImages').hidden=true
@@ -118,7 +119,12 @@ async function openMessage(m){
     const result=await mailRequest('body',{id:m.id})
     const content=emailContent(result.body,result.images,m.title)
     scrollPosition=$('.content').scrollTop
-    $('#subject').textContent=$('#subject').title=m.title
+    const heading=$('.message-heading')
+    const link=messageLink(state.webmail,m.id,state.box.accountId)
+    if(link) heading.href=link
+    else heading.removeAttribute('href')
+    heading.title=link?t('openMessage')+' · '+m.title:m.title
+    $('#subject').textContent=m.title
     $('#from').textContent=[m.sender,result.address!==m.sender?result.address:'',stamp(m.time)].filter(Boolean).join(' · ')
     $('#body').replaceChildren(content)
     $('#retryMark').hidden=true

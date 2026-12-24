@@ -32,7 +32,7 @@ Choose **⋮ → Sign Out** to clear the account and change servers. When upgrad
 
 ## Reading mail
 
-Select a message to load its body. Once readable content is displayed, the extension marks the message as read on the server. Use the back arrow to return. Messages marked as read stay dimmed in the current list until you refresh or reopen the popup.
+Select a message to load its body. Once readable content is displayed, the extension marks the message as read on the server. Click the subject, sender or date to open that specific message in a new Bulwark tab. This shortcut requires a configured webmail URL and uses the Bulwark 1.25 message permalink format. Sign in to the same account in webmail. Use the back arrow to return. Messages marked as read stay dimmed in the current list until you refresh or reopen the popup.
 
 - Hover over a row and click **✓** to mark it as read without opening it.
 - Click the yellow unread counter to mark **only the displayed unread messages** as read, up to 20 at a time. The count can include messages outside the list.
