@@ -1,29 +1,83 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><title>Входящие</title>
-<link rel="stylesheet" href="style.css">
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mail Checker for Stalwart</title>
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header><img width="30" src="32.png" alt="">Stalwart<span></span>
-<button id="refresh" hidden title="Обновить" aria-label="Обновить">↻</button>
-<button id="theme" title="Сменить тему" aria-label="Сменить тему">◐</button></header>
-<main>
-<form hidden>
-<h1>Вход в почту</h1>
-<label>Сервер Stalwart<input required type="url" id="server" placeholder="https://mail.example.com" autocomplete="off"></label>
-<label>Веб-почта (необязательно)<input type="url" id="webmail" placeholder="https://webmail.example.com" autocomplete="off"></label>
-<label>Логин Stalwart<input required maxlength="250" id="login" autocomplete="username" placeholder="name@example.com" pattern="[^:]+"></label>
-<label>Пароль приложения<input required maxlength="500" id="password" type="password" autocomplete="off"></label>
-<label><input id="remember" type="checkbox">Запомнить вход на этом устройстве</label>
-<small id="hint">После перезапуска Chrome потребуется войти снова.</small>
-<button class="primary">Подключить почту</button>
-</form>
-<section hidden>
-<div class="line"><h1>Входящие</h1><b id="count"></b></div>
-<p id="account"></p>
-<div id="list"></div>
-<a class="primary" id="webmailLink" hidden target="_blank" rel="noopener">Открыть веб-почту ↗</a>
-<div class="line"><label><input id="notify" type="checkbox">Уведомления</label><span></span><button id="logout">Выйти</button></div>
-</section>
-<div role="status" id="status">Загрузка…</div>
-</main>
-<script src="addresses.js"></script><script src="popup.js"></script>
-</body></html>
+  <header class="brand-header">
+    <div class="brand-left">
+      <img src="128.png" width="22" height="22" alt="Mail Checker Icon" style="display: block;">
+      <span class="brand-name">Stalwart Mail</span>
+    </div>
+    <div class="header-actions">
+      <button id="theme" class="icon-btn" data-title="theme">
+        <svg id="themeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </button>
+      <button id="refresh" class="icon-btn" data-title="refresh" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+      </button>
+      <div style="position: relative;">
+        <button id="menuBtn" data-title="menu" aria-expanded="false" class="icon-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>
+          </svg>
+        </button>
+        <div id="menu" class="dropdown-menu">
+          <button class="menu-item" id="language">Русский</button>
+          <a class="menu-item" id="webmailLink" hidden target="_blank" rel="noopener noreferrer" data-text="open"></a>
+          <label class="menu-item" id="notifications" hidden><input type="checkbox" id="notify"> <span data-text="notifications"></span></label>
+          <button class="menu-item danger" hidden id="logout" data-text="logout"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="user-account-bar" hidden>
+    <div class="user-info">
+      <div class="user-avatar"><span id="initial"></span><div class="status-indicator"></div></div>
+      <div class="account-meta">
+        <div class="user-email" id="account"></div>
+        <span class="folder" data-text="inbox"></span>
+      </div>
+    </div>
+    <div class="unread-badge"><span id="count"></span> <span data-text="unread"></span></div>
+  </div>
+  <main class="content">
+    <section class="auth-required" hidden>
+      <svg width="54" height="54" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+        <path d="M13 21v-6a11 11 0 1 1 22 0v6"/>
+        <rect x="7" y="20" width="34" height="24" rx="5" fill="var(--accent)" stroke="none"/>
+        <path stroke="#62400c" d="M24 31v5"/><circle fill="#62400c" stroke="none" cx="24" cy="30" r="3"/>
+      </svg>
+      <h2 data-text="welcome"></h2>
+      <p data-text="intro"></p>
+      <button class="btn-primary" id="connect" data-text="connect"></button>
+    </section>
+    <form hidden>
+      <h2 data-text="welcome"></h2>
+      <label><span data-text="server"></span><input required type="url" id="server" placeholder="https://mail.example.com" autocomplete="off"></label>
+      <label><span data-text="webmail"></span><input type="url" id="webmail" placeholder="https://webmail.example.com" autocomplete="off"></label>
+      <label><span data-text="login"></span><input required maxlength="250" id="login" autocomplete="username" placeholder="name@example.com" pattern="[^:]+"></label>
+      <label><span data-text="password"></span><input required maxlength="500" id="password" type="password" autocomplete="off"></label>
+      <div class="remember">
+        <label><input id="remember" type="checkbox"> <span data-text="remember"></span></label>
+        <p id="hint"></p>
+      </div>
+      <button class="btn-primary" data-text="connect"></button>
+    </form>
+    <div id="list"></div>
+  </main>
+  <div role="status" id="status"></div>
+  <script src="i18n.js"></script>
+  <script src="addresses.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

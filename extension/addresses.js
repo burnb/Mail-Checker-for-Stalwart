@@ -3,12 +3,12 @@ function parseAddresses(server, webmail) {
     let url
     try { url = new URL(value.trim()) } catch {}
     if (!url || url.protocol !== 'https:' || url.username || url.password || url.hostname.includes('*')) {
-      throw Error('Укажите HTTPS-адрес без логина и пароля.')
+      throw Error(t('https'))
     }
     return url
   }
   const url = https(server)
-  if (url.href !== url.origin + '/') throw Error('Для Stalwart укажите только HTTPS-адрес сервера и порт, без пути.')
+  if (url.href !== url.origin + '/') throw Error(t('path'))
   return {server:url.origin, webmail:webmail?.trim() ? https(webmail).href : ''}
 }
 

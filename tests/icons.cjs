@@ -1,17 +1,32 @@
-const {PNG}=require('pngjs')
-for(const n of [16,32,48,128]){
- const p=new PNG({width:n,height:n})
- for(let i=0;i<n*n;i++){
- let a=[0,0,0,0]
- for(let j=0;j<16;j++){
- const x=((i%n+j%4/4+.125)/n-.5)*100,y=((Math.floor(i/n)+Math.floor(j/4)/4+.125)/n-.5)*100
- if(Math.hypot(Math.max(0,Math.abs(x)-27),Math.max(0,Math.abs(y)-27))>23)continue
- let color=[9,104-y*.39,99-y*.45]
- if(Math.abs(x)<32&&Math.abs(y-2)<23&&Math.abs(y+Math.abs(x)*.68-9)>3)color=[242,255,248]
- if(Math.hypot(x-29,y+26)<14)color=[255,181,70]
- ;[...color,255].forEach((v,k)=>a[k]+=v/16)
- }
- a.forEach((v,k)=>p.data[i*4+k]=v)
- }
- require('fs').writeFileSync('extension/'+n+'.png',PNG.sync.write(p))
+const {chromium} = require('playwright')
+const {readFileSync,writeFileSync} = require('node:fs')
+const {PNG} = require('pngjs')
+
+async function render() {
+  const browser = await chromium.launch({channel:'chromium',args:['--disable-gpu']})
+  try {
+    const page = await browser.newPage({viewport:{width:512,height:512}})
+    await page.setContent('<style>body{margin:0}svg{display:block}</style>'+readFileSync('icon.svg','utf8'))
+    const src = PNG.sync.read(await page.screenshot({omitBackground:true}))
+    // Downsample with premultiplied alpha to keep the shield edges crisp.
+    for(const size of [16,32,48,128]){
+      const out = new PNG({width:size,height:size})
+      const edge = n=>Math.round(n*src.width/size)
+      for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+        const rgb=[0,0,0]
+        let alpha=0, samples=0
+        for(let v=edge(y);v<edge(y+1);v++) for(let u=edge(x);u<edge(x+1);u++){
+          const i=4*(v*src.width+u), a=src.data[i+3]
+          for(let c=0;c<3;c++) rgb[c]+=src.data[i+c]*a
+          alpha+=a
+          samples++
+        }
+        const offset=4*(y*size+x)
+        if(alpha) rgb.forEach((value,i)=>out.data[offset+i]=Math.round(value/alpha))
+        out.data[offset+3]=Math.round(alpha/samples)
+      }
+      writeFileSync('extension/'+size+'.png',PNG.sync.write(out))
+    }
+  } finally {await browser.close()}
 }
+render().catch(error=>{console.error(error);process.exitCode=1})
